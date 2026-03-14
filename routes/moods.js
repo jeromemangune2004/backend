@@ -1,53 +1,47 @@
 import express from "express";
 import { db } from "../db.js";
-// 1. IMPORT: Siguraduhin na naka-import ang AI service sa taas
-import { getAIResponse } from "../services/aiService.js"; 
-
 const router = express.Router();
 
-router.get("/", async (req, res) => {
+// POST: Save a new mood with English AI Response
+router.post("/", async (req, res) => {
+  const { username, mood } = req.body;
+
+  // English AI logic based on keywords
+  let aiResponse = "";
+  const lowerMood = mood.toLowerCase();
+
+  if (lowerMood.includes("sad") || lowerMood.includes("tired") || lowerMood.includes("malungkot") || lowerMood.includes("pagod")) {
+    aiResponse = `Hang in there, ${username}. I'm here to listen. Remember that it's okay to have bad days, and things will get better.`;
+  } else if (lowerMood.includes("happy") || lowerMood.includes("great") || lowerMood.includes("masaya") || lowerMood.includes("excited")) {
+    aiResponse = `That's wonderful to hear, ${username}! I'm so glad you're having a great day. Keep that positive energy going!`;
+  } else if (lowerMood.includes("angry") || lowerMood.includes("stressed") || lowerMood.includes("frustrated")) {
+    aiResponse = `I understand that you're feeling stressed, ${username}. Take a deep breath and take things one step at a time. You've got this!`;
+  } else {
+    aiResponse = `Thank you for sharing how you feel, ${username}. Every emotion you have is valid and important.`;
+  }
+
   try {
-    const [rows] = await db.query("SELECT * FROM mood_entries ORDER BY created_at DESC");
-    res.json(rows);
+    const query = "INSERT INTO moods (username, mood, ai_response) VALUES (?, ?, ?)";
+    await db.query(query, [username, mood, aiResponse]);
+    
+    res.status(201).json({ 
+      message: "Mood posted successfully!", 
+      ai_reply: aiResponse 
+    });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error("❌ SQL Error:", err.message);
+    res.status(500).json({ error: "Failed to save mood" });
   }
 });
 
-router.post("/", async (req, res) => {
-  const { full_name, mood_text } = req.body;
-  const manualId = Math.floor(Math.random() * 1000000); 
-
-  const now = new Date(new Date().getTime() + (8 * 60 * 60 * 1000))
-              .toISOString()
-              .slice(0, 19)
-              .replace('T', ' ');
-
+// GET: Fetch all moods
+router.get("/", async (req, res) => {
   try {
-    // 2. DYNAMIC MESSAGE: Tawagin ang AI service base sa mood_text ng user
-    const aiMessage = await getAIResponse(mood_text);
-
-    // 3. DATABASE SAVING: Isama ang lahat sa tamang tables
-    await db.query("INSERT INTO users (id, full_name) VALUES (?, ?)", [manualId, full_name]);
-
-    await db.query(
-      "INSERT INTO mood_entries (id, user_name, mood_text, created_at) VALUES (?, ?, ?, ?)", 
-      [manualId, full_name, mood_text, now]
-    );
-
-    // Dito na papasok ang iba-ibang messages sa Railway table mo
-    await db.query(
-      "INSERT INTO ai_responses (id, mood_entry_id, ai_message) VALUES (?, ?, ?)", 
-      [manualId, manualId, aiMessage]
-    );
-
-    res.status(201).json({ 
-      message: "Success!", 
-      ai_response: aiMessage 
-    });
+    const [rows] = await db.query("SELECT * FROM moods ORDER BY created_at DESC");
+    res.json(rows);
   } catch (err) {
-    console.error("SQL Error:", err.message);
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch moods" });
   }
 });
 

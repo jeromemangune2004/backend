@@ -1,43 +1,37 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import { db } from "./db.js";
-import moodRoutes from "./routes/moods.js";
+import moodRoutes from "./routes/moods.js"; 
 
 dotenv.config();
 
 const app = express();
 
-// Middlewares
-// Mas maigi na naka-specify ang origin para hindi harangin ng browser
-app.use(cors({
-  origin: "https://lab-6-front-endd.onrender.com",
-  methods: ["GET", "POST"],
-  credentials: true
-}));
+// 1. CORS Configuration
+app.use(cors()); 
 
+// 2. Middleware para sa JSON data
 app.use(express.json());
 
-// Routes
-// Ito ang kailangang mag-match sa api.js at MoodForm.vue
-app.use("/moods", moodRoutes);  
+// 3. Routes
+app.use("/api/moods", moodRoutes);
 
-// Test DB route
-app.get("/test-db", async (req, res) => {
-  try {
-    const [rows] = await db.query("SELECT 1");
-    res.json({ status: "DB Connected", rows });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+// --- PART 4: SYSTEM HEALTH CHECK ---
+// Idagdag mo ito rito:
+app.get("/health", (req, res) => {
+  res.json({
+    status: "OK",
+    message: "API running"
+  });
 });
+// -----------------------------------
 
-// Root Route - Ito ang magpapatunay kung "Live" na ang backend
+// Root route
 app.get("/", (req, res) => {
-  res.send("Backend is running and connected!");
+  res.send("Backend is running and ready for Port 3307!");
 });
 
 const PORT = process.env.PORT || 10000;
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(`🚀 Server is flying on http://localhost:${PORT}`);
 });
